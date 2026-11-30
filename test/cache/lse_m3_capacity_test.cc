@@ -2786,7 +2786,7 @@ QualityStore OpenQualityStore(EngineKind kind, const fs::path& dir) {
     options.direct_writes = true;
     options.segment_bytes = kLogSegment;
     options.open_segments = 0;
-    options.relocate_pct = 25;
+    options.relocate_pct = 10;
     options.sync_ms = 1000;
     options.cleaner = true;
     options.preopen = true;
