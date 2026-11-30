@@ -2787,6 +2787,8 @@ QualityStore OpenQualityStore(EngineKind kind, const fs::path& dir) {
     options.segment_bytes = kLogSegment;
     options.open_segments = 0;
     options.relocate_pct = 25;
+    if (const char* v = std::getenv("DFKV_LSE_M3_DIAG_RELOCATE_PCT"))
+      options.relocate_pct = static_cast<uint32_t>(std::atoi(v));
     options.sync_ms = 1000;
     options.cleaner = true;
     options.preopen = true;
