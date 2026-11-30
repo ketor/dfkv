@@ -3793,6 +3793,10 @@ TEST(LseM3Diag, SteadyOnly) {
     const fs::path dir = fs::path(root) / (std::string(engine) + "_" + std::to_string(r));
     QualityStore opened = OpenQualityStore(kind, dir);
     ASSERT_TRUE(opened.open_ok && QualityDirectActive(kind, opened));
+    const char* precond_env = std::getenv("DFKV_LSE_M3_DIAG_PRECOND");
+    const uint64_t precond = precond_env ? std::strtoull(precond_env, nullptr, 10) : 0;
+    if (precond != 0)  // every segment/extent range written before measuring
+      RunQualityWrites(opened.store.get(), 1000000, precond * kQualityObjectsPerCapacity);
     QualityWriteInterval cold =
         RunQualityWrites(opened.store.get(), 0, kQualityObjectsPerCapacity);
     LogStore::Stats before, after;
