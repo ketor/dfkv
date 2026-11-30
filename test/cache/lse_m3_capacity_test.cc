@@ -3778,6 +3778,47 @@ TEST(LseM3Quality, PreregisteredVerdictNegativeControls) {
   EXPECT_NE(nonfinite_json.str().find("\"log\":null"), std::string::npos);
 }
 
+// Diagnostic only: one engine's cold fill + 2x-capacity steady writes,
+// repeated, printing the steady p50/p99 and the LSE wait counters, for
+// profiling the steady-write tail outside the paired gate.
+TEST(LseM3Diag, SteadyOnly) {
+  const char* root = std::getenv("DFKV_LSE_M3_DIAG_ROOT");
+  const char* engine = std::getenv("DFKV_LSE_M3_DIAG_ENGINE");
+  if (root == nullptr || engine == nullptr) GTEST_SKIP() << "diagnostic only";
+  const EngineKind kind =
+      std::string(engine) == "log" ? EngineKind::kLog : EngineKind::kSlab;
+  const char* rounds_env = std::getenv("DFKV_LSE_M3_DIAG_ROUNDS");
+  const int rounds = rounds_env ? std::atoi(rounds_env) : 3;
+  for (int r = 0; r < rounds; ++r) {
+    const fs::path dir = fs::path(root) / (std::string(engine) + "_" + std::to_string(r));
+    QualityStore opened = OpenQualityStore(kind, dir);
+    ASSERT_TRUE(opened.open_ok && QualityDirectActive(kind, opened));
+    QualityWriteInterval cold =
+        RunQualityWrites(opened.store.get(), 0, kQualityObjectsPerCapacity);
+    LogStore::Stats before, after;
+    if (opened.log) before = opened.log->GetStats();
+    std::printf("DIAG_STEADY_BEGIN %s round=%d t=%llu\n", engine, r,
+                static_cast<unsigned long long>(QualityNowNs()));
+    std::fflush(stdout);
+    QualityWriteInterval steady = RunQualityWrites(
+        opened.store.get(), kQualityObjectsPerCapacity, 2 * kQualityObjectsPerCapacity);
+    std::printf("DIAG_STEADY_END %s round=%d t=%llu\n", engine, r,
+                static_cast<unsigned long long>(QualityNowNs()));
+    if (opened.log) after = opened.log->GetStats();
+    std::ostringstream out;
+    out << "DIAG_RESULT engine=" << engine << " round=" << r
+        << " cold_p50=" << cold.metrics.latency.p50_ns
+        << " cold_p99=" << cold.metrics.latency.p99_ns
+        << " steady_p50=" << steady.metrics.latency.p50_ns
+        << " steady_p99=" << steady.metrics.latency.p99_ns
+        << " steady_ok=" << steady.puts.ok;
+    if (opened.log) QualityLogStatsJson(&out, "lse", before, after);
+    std::printf("%s\n", out.str().c_str());
+    std::fflush(stdout);
+    ASSERT_TRUE(opened.store->Close());
+  }
+}
+
 TEST(LseM3Quality, SteadyIoAndZipfEviction) {
   const char* const root_text = std::getenv("DFKV_LSE_M3_IO_ROOT");
   if (root_text == nullptr || *root_text == '\0') {
