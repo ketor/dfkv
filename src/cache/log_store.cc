@@ -1473,9 +1473,14 @@ bool LogStore::TakeFreeSegment(Lock& lk, bool client, uint32_t* out) {
   const uint32_t next = free_.front();
   free_.erase(free_.begin());
   segments_[next].state = SegState::kOpening;
+  const auto t0 = std::chrono::steady_clock::now();
   if (!FreshHeaderUnlocked(lk, next, /*empty=*/false, "open.before_header",
                            "open.after_header"))
     return false;
+  if (client) {
+    ++stats_.client_opens;
+    stats_.client_open_us += MicrosSince(t0);
+  }
   *out = next;
   return true;
 }

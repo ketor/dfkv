@@ -196,6 +196,8 @@ class LogStore : public StoreEngine {
     uint64_t preopen_waits = 0;  // PUTs that waited for a pre-open's header
     uint64_t preopen_wait_us = 0;
     uint64_t preopened_taken = 0;       // openings served by the pre-opened segment
+    uint64_t client_opens = 0;    // PUTs that opened a free segment themselves
+    uint64_t client_open_us = 0;  // time those PUTs spent writing its header
     uint64_t records_relocated = 0;
     uint64_t relocated_bytes = 0;
     uint64_t records_evicted = 0;
